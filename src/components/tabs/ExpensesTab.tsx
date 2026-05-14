@@ -9,7 +9,7 @@ import { SectionEyebrow } from '@/components/ui/primitives'
 Chart.register(ArcElement, DoughnutController, Tooltip, Legend)
 
 export function ExpensesTab() {
-  const { income, pcts, setPct, totalPct, savingsPct, healthScore, resetExpenses } = useApp()
+  const { income, pcts, setPct, totalPct, savingsPct, healthScore, resetExpenses, ideals, savingsTarget, emiMonthly, debtMonthly, fullSpendPct } = useApp()
   const donutRef = useRef<HTMLCanvasElement>(null)
   const chartRef = useRef<Chart | null>(null)
 
@@ -43,19 +43,23 @@ export function ExpensesTab() {
   }, [income, pcts])
 
   const healthChecks = [
-    { label: 'Savings rate', v: savingsPct, ok: savingsPct >= 20, tip: savingsPct >= 20 ? 'On target. Automate on salary day.' : `Need ${20 - savingsPct}% more. Cut dining & shopping first.` },
-    { label: 'Rent / EMI',   v: pcts.rent ?? 0, ok: (pcts.rent ?? 0) <= 30, tip: (pcts.rent ?? 0) <= 30 ? 'Within the 30% safe ceiling.' : `${(pcts.rent ?? 0) - 30}% over. Plan to renegotiate.` },
-    { label: 'Dining & fun', v: pcts.dining ?? 0, ok: (pcts.dining ?? 0) <= 7, tip: (pcts.dining ?? 0) <= 7 ? 'Leisure well controlled.' : 'Easy to cut — cook 3 more days/week.' },
-    { label: 'Health budget', v: pcts.health ?? 0, ok: (pcts.health ?? 0) >= 3, tip: (pcts.health ?? 0) >= 3 ? 'Protected. Never cut this.' : 'Zero health budget is dangerous.' },
+    { label: 'Savings rate', v: savingsPct, ok: savingsPct >= savingsTarget, tip: savingsPct >= savingsTarget ? 'On target. Automate on salary day.' : `Need ${savingsTarget - savingsPct}% more. Cut dining & shopping first.` },
+    { label: 'Rent / EMI',   v: pcts.rent ?? 0, ok: (pcts.rent ?? 0) <= (ideals.rent ?? 30), tip: (pcts.rent ?? 0) <= (ideals.rent ?? 30) ? `Within the ${ideals.rent ?? 30}% safe ceiling.` : `${(pcts.rent ?? 0) - (ideals.rent ?? 30)}% over. Plan to renegotiate.` },
+    { label: 'Dining & fun', v: pcts.dining ?? 0, ok: (pcts.dining ?? 0) <= (ideals.dining ?? 5), tip: (pcts.dining ?? 0) <= (ideals.dining ?? 5) ? 'Leisure well controlled.' : 'Easy to cut — cook 3 more days/week.' },
+    { label: 'Health budget', v: pcts.health ?? 0, ok: (pcts.health ?? 0) >= (ideals.health ?? 3), tip: (pcts.health ?? 0) >= (ideals.health ?? 3) ? 'Protected. Never cut this.' : `Aim for at least ${ideals.health ?? 3}% at your age.` },
   ]
 
+  const emiPct  = income > 0 ? Math.round(emiMonthly / income * 100) : 0
+  const debtPct = income > 0 ? Math.round(debtMonthly / income * 100) : 0
   const compareRows = [
-    { l: 'Rent/EMI',  ideal: 30, yours: pcts.rent ?? 0,    col: CATS[0].col },
-    { l: 'Food',      ideal: 15, yours: pcts.food ?? 0,    col: CATS[1].col },
-    { l: 'Transport', ideal: 8,  yours: pcts.transport ?? 0, col: CATS[2].col },
-    { l: 'Dining',    ideal: 7,  yours: pcts.dining ?? 0,  col: CATS[6].col },
-    { l: 'Shopping',  ideal: 5,  yours: pcts.shopping ?? 0,col: CATS[7].col },
-    { l: 'Savings',   ideal: 20, yours: savingsPct, col: '#2E9E72', inv: true },
+    { l: 'Rent',      ideal: ideals.rent ?? 30, yours: pcts.rent ?? 0,    col: CATS[0].col },
+    ...(emiPct > 0 ? [{ l: 'Loan EMIs', ideal: 0, yours: emiPct, col: '#5B8FE8' }] : []),
+    ...(debtPct > 0 ? [{ l: 'Debt', ideal: 0, yours: debtPct, col: '#E85B7A' }] : []),
+    { l: 'Food',      ideal: ideals.food ?? 15, yours: pcts.food ?? 0,    col: CATS[1].col },
+    { l: 'Transport', ideal: ideals.transport ?? 8,  yours: pcts.transport ?? 0, col: CATS[2].col },
+    { l: 'Dining',    ideal: ideals.dining ?? 5,  yours: pcts.dining ?? 0,  col: CATS[6].col },
+    { l: 'Shopping',  ideal: ideals.shopping ?? 5, yours: pcts.shopping ?? 0,col: CATS[7].col },
+    { l: 'Savings',   ideal: savingsTarget, yours: savingsPct, col: '#2E9E72', inv: true },
   ]
 
   return (
@@ -67,7 +71,8 @@ export function ExpensesTab() {
         {CATS.map(c => {
           const p   = pcts[c.id] ?? 0
           const amt = Math.round(income * p / 100)
-          const over = p > c.ideal
+          const ideal = ideals[c.id] ?? c.ideal
+          const over = p > ideal
           const fw   = Math.min(100, (p / c.max) * 100)
           return (
             <div key={c.id} className="rounded-[14px] p-[0.95rem_1rem] border-[1.5px] hover:-translate-y-px transition-transform" style={{ background: c.bg, borderColor: c.bd }}>
@@ -76,7 +81,7 @@ export function ExpensesTab() {
                   <i className={`ti ti-${c.icon} text-[16px]`} style={{ color: c.ic }} aria-hidden="true" />
                 </div>
                 <span className="text-[10px] px-1.5 py-0.5 rounded-full font-semibold" style={{ background: over ? 'rgba(220,60,40,0.1)' : c.ib, color: over ? '#C03030' : c.col }}>
-                  {over ? `+${p - c.ideal}% over` : 'ideal'}
+                  {over ? `+${p - ideal}% over` : 'ideal'}
                 </span>
               </div>
               <div className="text-[12px] font-medium mb-0.5" style={{ color: c.col }}>{c.name}</div>
@@ -97,20 +102,61 @@ export function ExpensesTab() {
         })}
       </div>
 
+      {/* Loan & Debt obligations — auto-pulled */}
+      {emiMonthly === 0 && debtMonthly === 0 && (
+        <div className="rounded-[10px] p-[0.6rem_0.9rem] mb-5 border-[1.5px] border-dashed border-[#F0EBE3] flex items-center gap-2">
+          <i className="ti ti-link text-[#B0A090] text-[13px]" aria-hidden="true" />
+          <span className="text-[11px] text-[#B0A090] leading-snug">Have loans or debts? Add them in the EMI or Debt tabs — they'll appear here automatically and count toward your total spending.</span>
+        </div>
+      )}
+      {(emiMonthly > 0 || debtMonthly > 0) && (
+        <div className="mb-5">
+          <SectionEyebrow icon="link">Monthly obligations · from EMI & Debt tabs</SectionEyebrow>
+          <div className="grid grid-cols-2 gap-2.5">
+            {emiMonthly > 0 && (
+              <div className="rounded-[14px] p-[0.95rem_1rem] border-[1.5px] border-[#AABFF5] bg-[#EEF3FD]">
+                <div className="flex items-center justify-between mb-1.5">
+                  <div className="w-[34px] h-[34px] rounded-[10px] flex items-center justify-center bg-[#D0DCFA]">
+                    <i className="ti ti-building-bank text-[16px] text-[#3468C8]" aria-hidden="true" />
+                  </div>
+                  <span className="text-[10px] px-1.5 py-0.5 rounded-full font-semibold bg-[#D0DCFA] text-[#3468C8]">auto</span>
+                </div>
+                <div className="text-[12px] font-medium mb-0.5 text-[#3468C8]">Loan EMIs</div>
+                <div className="font-serif text-[18px] font-bold text-[#3468C8]">{fmt(emiMonthly)}</div>
+                <div className="text-[11px] text-[#5B8FE8] mt-1">{income > 0 ? Math.round(emiMonthly / income * 100) : 0}% of income</div>
+              </div>
+            )}
+            {debtMonthly > 0 && (
+              <div className="rounded-[14px] p-[0.95rem_1rem] border-[1.5px] border-[#F5AABC] bg-[#FDEEF2]">
+                <div className="flex items-center justify-between mb-1.5">
+                  <div className="w-[34px] h-[34px] rounded-[10px] flex items-center justify-center bg-[#FAD0DC]">
+                    <i className="ti ti-credit-card text-[16px] text-[#C43060]" aria-hidden="true" />
+                  </div>
+                  <span className="text-[10px] px-1.5 py-0.5 rounded-full font-semibold bg-[#FAD0DC] text-[#C43060]">auto</span>
+                </div>
+                <div className="text-[12px] font-medium mb-0.5 text-[#C43060]">Debt payments</div>
+                <div className="font-serif text-[18px] font-bold text-[#C43060]">{fmt(debtMonthly)}</div>
+                <div className="text-[11px] text-[#E85B7A] mt-1">{income > 0 ? Math.round(debtMonthly / income * 100) : 0}% of income</div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Donut */}
       <div className="-mx-5 px-5 py-5 bg-[#FDFCFB] border-y border-[#F0EBE3] mb-5 grid grid-cols-[155px_1fr] gap-6 items-center">
         <div className="relative">
           <canvas ref={donutRef} width={155} height={155} role="img" aria-label="Spending breakdown donut chart">Expense breakdown by category.</canvas>
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-center pointer-events-none">
-            <div className="font-serif text-2xl font-bold text-[#1A1612]">{totalPct}%</div>
-            <div className="text-[10px] uppercase tracking-wider text-[#B0A090] mt-0.5">spent</div>
+            <div className="font-serif text-2xl font-bold text-[#1A1612]">{fullSpendPct}%</div>
+            <div className="text-[10px] uppercase tracking-wider text-[#B0A090] mt-0.5">total</div>
           </div>
         </div>
         <div className="flex flex-col gap-1.5">
           {CATS.map(c => {
             const amt   = Math.round(income * (pcts[c.id] ?? 0) / 100)
-            const total = CATS.reduce((a, x) => a + income * (pcts[x.id] ?? 0) / 100, 0)
-            const p     = total > 0 ? Math.round(amt / total * 100) : 0
+            const grandTotal = income * fullSpendPct / 100
+            const p     = grandTotal > 0 ? Math.round(amt / grandTotal * 100) : 0
             return (
               <div key={c.id} className="flex items-center gap-2">
                 <div className="w-2 h-2 rounded-[2px] flex-shrink-0" style={{ background: c.col }} />
@@ -119,6 +165,20 @@ export function ExpensesTab() {
               </div>
             )
           })}
+          {emiMonthly > 0 && (
+            <div className="flex items-center gap-2">
+              <div className="w-2 h-2 rounded-[2px] flex-shrink-0" style={{ background: '#5B8FE8' }} />
+              <span className="text-[11px] text-[#6B6058] flex-1">Loan EMIs</span>
+              <span className="font-serif text-[12px] font-semibold text-[#1A1612]">{fmt(emiMonthly)}</span>
+            </div>
+          )}
+          {debtMonthly > 0 && (
+            <div className="flex items-center gap-2">
+              <div className="w-2 h-2 rounded-[2px] flex-shrink-0" style={{ background: '#E85B7A' }} />
+              <span className="text-[11px] text-[#6B6058] flex-1">Debt payments</span>
+              <span className="font-serif text-[12px] font-semibold text-[#1A1612]">{fmt(debtMonthly)}</span>
+            </div>
+          )}
         </div>
       </div>
 

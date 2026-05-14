@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import './globals.css'
 import { AppProvider } from '@/hooks/useAppStore'
+import { Onboarding } from '@/components/ui/Onboarding'
 
 export const metadata: Metadata = {
   title: 'Paisa — Apna Paisa, Apni Zindagi',
@@ -13,6 +14,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body>
         <AppProvider>
+          <Onboarding />
           {children}
         </AppProvider>
       </body>

@@ -23,6 +23,11 @@ export function DebtTab() {
 
   return (
     <div className="p-5">
+      <div className="rounded-[10px] p-[0.6rem_0.9rem] mb-4 border-[1.5px] border-[#AABFF5] bg-[#EEF3FD] flex items-center gap-2">
+        <i className="ti ti-link text-[#5B8FE8] text-[13px]" aria-hidden="true" />
+        <span className="text-[11px] text-[#3468C8] leading-snug">Your minimum payments are auto-linked to the Expenses tab. Add debts here and they'll show up in your total spending.</span>
+      </div>
+
       <SectionEyebrow icon="plus-circle">Add a debt</SectionEyebrow>
       <div className="border-[1.5px] border-[#F0EBE3] rounded-[13px] p-4 mb-5 bg-[#FDFCFB]">
         <div className="grid grid-cols-2 gap-3 mb-3">

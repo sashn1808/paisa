@@ -7,6 +7,7 @@ import { EMITab }      from '@/components/tabs/EMITab'
 import { DebtTab }     from '@/components/tabs/DebtTab'
 import { GoalsTab }    from '@/components/tabs/GoalsTab'
 import { GurusTab }    from '@/components/tabs/GurusTab'
+import { AGE_BRACKETS } from '@/lib/constants'
 import { fmt, fmtL, compound } from '@/lib/utils'
 
 const TABS = [
@@ -18,18 +19,19 @@ const TABS = [
 ]
 
 export default function Home() {
-  const { income, setIncome, totalPct, savingsPct, healthScore } = useApp()
+  const { income, age, setIncome, setAge, totalPct, savingsPct, healthScore, savingsTarget, fullSpendPct, emiMonthly, debtMonthly } = useApp()
   const [activeTab, setActiveTab] = useState('expenses')
 
-  const expAmt = Math.round(income * totalPct / 100)
+  const expAmt = Math.round(income * fullSpendPct / 100)
   const savAmt = Math.round(income * savingsPct / 100)
   const sav20y = compound(savAmt, 0.12, 20)
 
   const statNote = (v: number, good: boolean, goodText: string, badText: string) =>
     ({ color: good ? '#2E9E72' : '#E05040', text: good ? goodText : badText })
 
-  const spentNote = statNote(totalPct, totalPct <= 70, `${totalPct}% — good`, `${totalPct}% — high`)
-  const savNote   = statNote(savingsPct, savingsPct >= 20, `${savingsPct}% · on track`, `${savingsPct}% · push harder`)
+  const idealTotal = 100 - savingsTarget
+  const spentNote = statNote(fullSpendPct, fullSpendPct <= idealTotal, `${fullSpendPct}% — good`, `${fullSpendPct}% — high`)
+  const savNote   = statNote(savingsPct, savingsPct >= savingsTarget, `${savingsPct}% · on track`, `${savingsPct}% · need ${savingsTarget}%`)
 
   return (
     <main className="max-w-2xl mx-auto min-h-screen bg-white shadow-[0_0_0_1px_rgba(0,0,0,0.04)]">
@@ -53,6 +55,22 @@ export default function Home() {
               />
             </div>
             <div className="text-[11px] text-[#B0A090] mt-1">tap to edit · all tabs update live</div>
+            <div className="flex items-center gap-1.5 mt-3">
+              <span className="text-[10px] uppercase tracking-[0.13em] text-[#B0A090] mr-1">Age</span>
+              {AGE_BRACKETS.map(b => (
+                <button
+                  key={b.id}
+                  onClick={() => setAge(b.id)}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-all ${
+                    age === b.id
+                      ? 'bg-[#F4845F] text-white shadow-sm'
+                      : 'bg-[#F5F0EB] text-[#8A8078] hover:bg-[#EDE6DD]'
+                  }`}
+                >
+                  {b.label}
+                </button>
+              ))}
+            </div>
           </div>
           <ScoreRing score={healthScore} />
         </div>

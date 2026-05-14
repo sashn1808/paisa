@@ -1,5 +1,5 @@
 'use client'
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useCallback } from 'react'
 import { Chart, ArcElement, DoughnutController, LineElement, PointElement, LinearScale, CategoryScale, LineController, Tooltip, Legend, Filler } from 'chart.js'
 import { useApp } from '@/hooks/useAppStore'
 import { LOAN_DEFAULTS } from '@/lib/constants'
@@ -18,12 +18,18 @@ const LOAN_TYPES = [
 ]
 
 export function EMITab() {
-  const { income } = useApp()
+  const { income, emis, addEmi, removeEmi } = useApp()
   const [loanType, setLoanType] = useState('home')
   const [principal, setPrincipal] = useState(5000000)
   const [rate, setRate] = useState(8.5)
   const [tenure, setTenure] = useState(20)
   const [downPayment, setDownPayment] = useState(0)
+  const [toast, setToast] = useState('')
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg)
+    setTimeout(() => setToast(''), 3000)
+  }, [])
 
   const pieRef  = useRef<HTMLCanvasElement>(null)
   const lineRef = useRef<HTMLCanvasElement>(null)
@@ -121,6 +127,50 @@ export function EMITab() {
         <div className={`text-[12px] font-semibold mb-1 ${affordable ? 'text-[#1F7A56]' : 'text-[#C03060]'}`}>{affordable ? '✓ Affordable' : '⚠ Stretch — use caution'}</div>
         <p className={`text-[12px] leading-relaxed ${affordable ? 'text-[#2E9E72]' : 'text-[#E85B7A]'}`}>EMI is <strong>{fmt(emi)}/month ({emiPct}% of income)</strong>. {affordable ? 'Within the safe 40% ceiling.' : 'Exceeds the recommended 40% of take-home. Consider a larger down payment or longer tenure.'}</p>
       </div>
+
+      <button
+        onClick={() => {
+          addEmi({ name: `${LOAN_TYPES.find(l => l.id === loanType)?.label || loanType} loan`, type: loanType, emi, principal: loanAmt, rate, tenure })
+          showToast(`${fmt(emi)}/mo added to your Expenses tab`)
+        }}
+        className="w-full py-[9px] mb-4 bg-[#F4845F] text-white rounded-[10px] text-[13px] font-semibold hover:opacity-90 transition-opacity"
+      >
+        <i className="ti ti-plus mr-1" aria-hidden="true" />Save this EMI to my budget
+      </button>
+
+      {toast && (
+        <div className="mb-4 rounded-[10px] p-[0.7rem_1rem] border-[1.5px] border-[#9ADFC2] bg-[#EBF8F2] flex items-center gap-2 animate-fade-in">
+          <i className="ti ti-check text-[#2E9E72] text-[14px]" aria-hidden="true" />
+          <span className="text-[12px] text-[#1F7A56] font-medium">{toast}</span>
+          <i className="ti ti-arrow-right text-[#2E9E72] text-[12px] ml-auto" aria-hidden="true" />
+          <span className="text-[11px] text-[#2E9E72]">Expenses tab</span>
+        </div>
+      )}
+
+      {emis.length > 0 && (
+        <div className="mb-4">
+          <SectionEyebrow icon="list">Saved EMIs · auto-linked to Expenses</SectionEyebrow>
+          <div className="flex flex-col gap-2">
+            {emis.map(e => (
+              <div key={e.id} className="rounded-[12px] p-[0.8rem_1rem] border-[1.5px] border-[#FAC4AE] bg-[#FEF3EE] flex items-center justify-between">
+                <div>
+                  <div className="text-[12px] font-semibold text-[#D4603A]">{e.name}</div>
+                  <div className="text-[11px] text-[#B0A090]">{fmtL(e.principal)} · {e.rate}% · {e.tenure}yr</div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="text-right">
+                    <div className="font-serif text-[15px] font-bold text-[#D4603A]">{fmt(e.emi)}<span className="text-[10px] font-normal text-[#B0A090]">/mo</span></div>
+                  </div>
+                  <button onClick={() => removeEmi(e.id)} className="text-[10px] px-2 py-0.5 rounded-[7px] border border-[rgba(220,60,40,.25)] text-[#C04030] hover:bg-[rgba(220,60,40,.06)] transition-colors">
+                    <i className="ti ti-trash" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            ))}
+            <div className="text-[11px] text-[#B0A090] text-center mt-1">Total: {fmt(emis.reduce((a, e) => a + e.emi, 0))}/month — shown in Expenses tab</div>
+          </div>
+        </div>
+      )}
 
       <div className="border-[1.5px] border-[#F0EBE3] rounded-[13px] p-4 mb-4 bg-[#FDFCFB]">
         <SectionEyebrow icon="chart-pie" className="mb-3">Principal vs. interest</SectionEyebrow>
